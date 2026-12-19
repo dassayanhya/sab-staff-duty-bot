@@ -1,0 +1,119 @@
+<%- include('partials/header') %>
+
+<% if (saved) { %>
+  <div class="alert alert-success">Settings saved and reloaded into memory cache.</div>
+<% } %>
+<% if (error) { %>
+  <div class="alert alert-error"><%= error %></div>
+<% } %>
+
+<form method="POST" action="/api/settings" class="panel">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title">Discord Configuration</h2>
+      <div class="panel-sub">Channels, monitored voice rooms, and staff role identifiers</div>
+    </div>
+  </div>
+
+  <div class="form-grid">
+    <div class="field">
+      <label for="guild_id">Guild ID</label>
+      <input type="text" id="guild_id" name="guild_id" value="<%= settings.guild_id %>">
+      <span class="field-hint">Primary Discord server ID.</span>
+    </div>
+
+    <div class="field">
+      <label for="log_channel_id">Log Channel ID</label>
+      <input type="text" id="log_channel_id" name="log_channel_id" value="<%= settings.log_channel_id || '' %>" placeholder="123456789012345678">
+      <span class="field-hint">Clock-in/out logs and mute/deafen warnings.</span>
+    </div>
+
+    <div class="field">
+      <label for="review_channel_id">Review Channel ID</label>
+      <input type="text" id="review_channel_id" name="review_channel_id" value="<%= settings.review_channel_id || '' %>" placeholder="123456789012345678">
+      <span class="field-hint">Forced clock-out and missed AFK alerts.</span>
+    </div>
+
+    <div class="field">
+      <label for="status_channel_id">Public Status Channel ID</label>
+      <input type="text" id="status_channel_id" name="status_channel_id" value="<%= settings.status_channel_id || '' %>" placeholder="Set via /sab setstatus">
+      <span class="field-hint">Hosts the live public staff status embed.</span>
+    </div>
+
+    <div class="field full">
+      <label class="toggle-row" for="show_vc_name_in_public_status">
+        <input
+          type="checkbox"
+          id="show_vc_name_in_public_status"
+          name="show_vc_name_in_public_status"
+          value="1"
+          <%= settings.show_vc_name_in_public_status ? 'checked' : '' %>
+        >
+        <span>Show exact voice channel name in the public status embed</span>
+      </label>
+    </div>
+
+    <div class="field full">
+      <label for="monitored_vc_ids">Monitored Voice Channel IDs</label>
+      <textarea id="monitored_vc_ids" name="monitored_vc_ids" rows="3" placeholder="Comma or newline separated channel IDs"><%= settings.monitored_vc_ids.join(', ') %></textarea>
+      <span class="field-hint">Active timer only counts while inside one of these voice channels.</span>
+    </div>
+
+    <div class="field full">
+      <label for="staff_role_ids">Staff Role IDs</label>
+      <textarea id="staff_role_ids" name="staff_role_ids" rows="2" placeholder="Comma or newline separated role IDs"><%= settings.staff_role_ids.join(', ') %></textarea>
+      <span class="field-hint">Members with any of these roles are tracked in Staff Directory.</span>
+    </div>
+  </div>
+
+  <div class="panel-header" style="border-top: 1px solid var(--border);">
+    <div>
+      <h2 class="panel-title">Enforcement Thresholds (Minutes)</h2>
+      <div class="panel-sub">VC absence, 2-warning mute/deafen pause, and randomized anti-AFK checks</div>
+    </div>
+  </div>
+
+  <div class="form-grid">
+    <div class="field">
+      <label for="vc_warn_1_mins">VC Absence Warning 1</label>
+      <input type="number" id="vc_warn_1_mins" name="vc_warn_1_mins" min="1" value="<%= settings.vc_warn_1_mins %>">
+    </div>
+
+    <div class="field">
+      <label for="vc_warn_2_mins">VC Absence Warning 2 (Final)</label>
+      <input type="number" id="vc_warn_2_mins" name="vc_warn_2_mins" min="1" value="<%= settings.vc_warn_2_mins %>">
+    </div>
+
+    <div class="field">
+      <label for="vc_force_out_mins">VC Forced Clock-Out</label>
+      <input type="number" id="vc_force_out_mins" name="vc_force_out_mins" min="1" value="<%= settings.vc_force_out_mins %>">
+    </div>
+
+    <div class="field">
+      <label for="mute_deaf_limit_mins">Mute &amp; Deafen Limit</label>
+      <input type="number" id="mute_deaf_limit_mins" name="mute_deaf_limit_mins" min="1" value="<%= settings.mute_deaf_limit_mins %>">
+      <span class="field-hint">Warn 1 at limit; Warn 2 pauses timer.</span>
+    </div>
+
+    <div class="field">
+      <label for="afk_min_mins">AFK Check Min Interval</label>
+      <input type="number" id="afk_min_mins" name="afk_min_mins" min="1" value="<%= settings.afk_min_mins %>">
+    </div>
+
+    <div class="field">
+      <label for="afk_max_mins">AFK Check Max Interval</label>
+      <input type="number" id="afk_max_mins" name="afk_max_mins" min="1" value="<%= settings.afk_max_mins %>">
+    </div>
+
+    <div class="field">
+      <label for="afk_response_window_mins">AFK Response Window</label>
+      <input type="number" id="afk_response_window_mins" name="afk_response_window_mins" min="1" value="<%= settings.afk_response_window_mins %>">
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">Save Settings</button>
+  </div>
+</form>
+
+<%- include('partials/footer') %>

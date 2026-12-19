@@ -1,0 +1,99 @@
+<%- include('partials/header') %>
+
+<div class="panel">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title">Flagged Shifts</h2>
+      <div class="panel-sub"><%= pendingCount %> pending review &middot; <%= queue.length %> total flagged</div>
+    </div>
+  </div>
+
+  <% if (queue.length === 0) { %>
+    <div class="empty-state">No shifts are currently flagged for review.</div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Shift</th>
+            <th>Staff Member</th>
+            <th>Status</th>
+            <th>Reason</th>
+            <th class="num">Active</th>
+            <th class="num">Break</th>
+            <th class="num">Hops</th>
+            <th>Audit</th>
+            <th class="num">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% queue.forEach((shift) => { %>
+            <tr>
+              <td class="mono" style="color: var(--text-muted);">#<%= shift.id %></td>
+              <td>
+                <a href="/staff/<%= encodeURIComponent(shift.user_id) %>" style="font-weight: 500;"><%= shift.username %></a>
+                <div class="mono" style="font-size: 11px; color: var(--text-muted);"><%= shift.clock_in_at %> UTC</div>
+              </td>
+              <td>
+                <% if (shift.review_status === 'pending') { %>
+                  <span class="pill pill-red"><span class="pill-dot"></span>Pending</span>
+                <% } else if (shift.review_status === 'approved') { %>
+                  <span class="pill pill-green"><span class="pill-dot"></span>Approved</span>
+                <% } else { %>
+                  <span class="pill pill-amber"><span class="pill-dot"></span>Penalized</span>
+                <% } %>
+              </td>
+              <td style="max-width: 280px; color: var(--text-secondary); font-size: 12px;"><%= shift.end_reason || 'Flagged by monitor' %></td>
+              <td class="num mono"><%= shift.active_formatted %></td>
+              <td class="num mono" style="color: var(--text-muted);"><%= shift.break_formatted %></td>
+              <td class="num mono"><%= shift.vc_hops %></td>
+              <td>
+                <button
+                  type="button"
+                  class="btn"
+                  data-open-audit="audit-review-<%= shift.id %>"
+                  data-audit-title="Shift #<%= shift.id %> — <%= shift.username %>"
+                >
+                  Timeline (<%= shift.events.length %>)
+                </button>
+                <template id="audit-review-<%= shift.id %>">
+                  <div style="margin-bottom: 14px; font-size: 12px; color: var(--text-secondary);">
+                    <div><strong>Reason:</strong> <%= shift.end_reason || 'Flagged by monitor' %></div>
+                    <div class="mono" style="margin-top: 4px; color: var(--text-muted);">
+                      Clock In: <%= shift.clock_in_at %> UTC &middot; Active: <%= shift.active_formatted %>
+                    </div>
+                  </div>
+                  <% if (shift.events.length === 0) { %>
+                    <div style="color: var(--text-muted); font-size: 12px;">No audit events recorded.</div>
+                  <% } else { %>
+                    <div class="timeline">
+                      <% shift.events.forEach((ev) => { %>
+                        <div class="timeline-item">
+                          <span class="timeline-time"><%= ev.created_at %></span>
+                          <span class="timeline-code"><%= ev.event_type %></span>
+                          <div><%= ev.details || '' %></div>
+                        </div>
+                      <% }); %>
+                    </div>
+                  <% } %>
+                </template>
+              </td>
+              <td class="num">
+                <div class="btn-group">
+                  <% if (shift.review_status !== 'approved') { %>
+                    <button type="button" class="btn btn-approve" data-review-action="approve" data-shift-id="<%= shift.id %>">Approve</button>
+                  <% } %>
+                  <% if (shift.review_status !== 'penalized') { %>
+                    <button type="button" class="btn btn-penalize" data-review-action="penalize" data-shift-id="<%= shift.id %>">Penalize</button>
+                  <% } %>
+                </div>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<%- include('partials/footer') %>

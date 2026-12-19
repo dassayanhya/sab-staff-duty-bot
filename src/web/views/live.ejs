@@ -1,0 +1,96 @@
+<%- include('partials/header') %>
+
+<div class="kpi-strip">
+  <div class="kpi-cell">
+    <div class="kpi-label">Active Staff</div>
+    <div class="kpi-value green"><%= stats.activeStaff %></div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Paused / On Break</div>
+    <div class="kpi-value amber"><%= stats.pausedOrBreak %></div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Pending Reviews</div>
+    <div class="kpi-value <%= stats.pendingReviews > 0 ? 'red' : '' %>"><%= stats.pendingReviews %></div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Hours Logged Today</div>
+    <div class="kpi-value"><%= stats.hoursToday %>h</div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title">Live Duty Roster</h2>
+      <div class="panel-sub"><%= shifts.length %> open shift(s) &middot; auto-refresh 15s</div>
+    </div>
+  </div>
+
+  <% if (shifts.length === 0) { %>
+    <div class="empty-state">No staff members are currently clocked in.</div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Staff Member</th>
+            <th>Timer State</th>
+            <th>Voice Channel</th>
+            <th class="num">Counted Active</th>
+            <th>Mute / Deafen</th>
+            <th class="num">VC Warn</th>
+            <th class="num">M/D Warn</th>
+            <th class="num">Hops</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% shifts.forEach((shift) => { %>
+            <tr>
+              <td>
+                <a href="/staff/<%= encodeURIComponent(shift.user_id) %>" style="font-weight: 500;"><%= shift.username %></a>
+                <div class="mono" style="font-size: 11px; color: var(--text-muted);"><%= shift.user_id %> &middot; #<%= shift.id %></div>
+              </td>
+              <td>
+                <% if (shift.timer_state === 'counting') { %>
+                  <span class="pill pill-green"><span class="pill-dot"></span>Counting</span>
+                <% } else { %>
+                  <span class="pill pill-amber"><span class="pill-dot"></span><%= shift.timer_label %></span>
+                <% } %>
+                <% if (shift.pending_afk) { %>
+                  <span class="pill pill-red" style="margin-left: 4px;"><span class="pill-dot"></span>AFK Check</span>
+                <% } %>
+              </td>
+              <td>
+                <span class="mono" style="font-size: 12px; color: var(--text-secondary);"><%= shift.vc_name %></span>
+                <% if (shift.current_vc_id && !shift.in_monitored_vc && shift.status === 'active') { %>
+                  <span class="pill pill-red" style="margin-left: 4px;">Unmonitored</span>
+                <% } %>
+              </td>
+              <td
+                class="num mono"
+                data-live-seconds="<%= shift.active_seconds %>"
+                data-timer-state="<%= shift.timer_state %>"
+                style="font-weight: 500; color: <%= shift.timer_state === 'counting' ? 'var(--green)' : 'var(--text-secondary)' %>;"
+              >
+                <%= shift.active_formatted %>
+              </td>
+              <td>
+                <% if (shift.is_muted_deafened) { %>
+                  <span class="pill pill-amber"><span class="pill-dot"></span>M/D <%= shift.mute_deaf_mins %>m</span>
+                <% } else { %>
+                  <span style="color: var(--text-muted); font-size: 12px;">Clear</span>
+                <% } %>
+              </td>
+              <td class="num mono"><%= shift.vc_warnings %>/2</td>
+              <td class="num mono"><%= shift.mute_deaf_warnings %>/2</td>
+              <td class="num mono"><%= shift.vc_hops %></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<%- include('partials/footer') %>

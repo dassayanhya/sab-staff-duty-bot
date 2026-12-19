@@ -1,0 +1,67 @@
+<%- include('partials/header') %>
+
+<div class="toolbar">
+  <div class="tabs">
+    <a href="/leaderboard?period=daily" class="tab <%= period === 'daily' ? 'active' : '' %>">Daily</a>
+    <a href="/leaderboard?period=weekly" class="tab <%= period === 'weekly' ? 'active' : '' %>">Weekly</a>
+    <a href="/leaderboard?period=monthly" class="tab <%= period === 'monthly' ? 'active' : '' %>">Monthly</a>
+    <a href="/leaderboard?period=all-time" class="tab <%= period === 'all-time' ? 'active' : '' %>">All-Time</a>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title">Active Hours Ranking</h2>
+      <div class="panel-sub">Timeframe: <%= period %> &middot; counts genuine active duty time only</div>
+    </div>
+  </div>
+
+  <% if (rows.length === 0) { %>
+    <div class="empty-state">No completed shifts recorded for this timeframe.</div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Staff Member</th>
+            <th class="num">Shifts</th>
+            <th class="num">Active Hours</th>
+            <th class="num">Active Time</th>
+            <th class="num">Break Time</th>
+            <th class="num">VC Hops</th>
+            <th class="num">Flagged</th>
+            <th class="num">Penalized</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% rows.forEach((row) => { %>
+            <tr>
+              <td class="mono" style="color: var(--text-muted); font-weight: 600;">#<%= row.rank %></td>
+              <td>
+                <a href="/staff/<%= encodeURIComponent(row.user_id) %>" style="font-weight: 500;"><%= row.username %></a>
+                <div class="mono" style="font-size: 11px; color: var(--text-muted);"><%= row.user_id %></div>
+              </td>
+              <td class="num mono"><%= row.total_shifts %></td>
+              <td class="num mono" style="font-weight: 600; color: var(--green);"><%= row.active_hours %>h</td>
+              <td class="num mono"><%= row.active_formatted %></td>
+              <td class="num mono" style="color: var(--text-muted);"><%= row.break_formatted %></td>
+              <td class="num mono"><%= row.total_vc_hops %></td>
+              <td class="num mono"><%= row.flagged_shifts %></td>
+              <td class="num mono">
+                <% if (Number(row.penalized_shifts) > 0) { %>
+                  <span class="pill pill-red"><%= row.penalized_shifts %></span>
+                <% } else { %>
+                  0
+                <% } %>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<%- include('partials/footer') %>

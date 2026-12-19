@@ -1,0 +1,226 @@
+<%- include('partials/header') %>
+
+<a href="/staff" class="back-link">
+  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="19" y1="12" x2="5" y2="12"/>
+    <polyline points="12 19 5 12 12 5"/>
+  </svg>
+  Back to Staff Directory
+</a>
+
+<% if (savedNotes) { %>
+  <div class="alert alert-success">Internal notes saved.</div>
+<% } %>
+
+<div class="panel">
+  <div class="profile-head">
+    <div class="profile-id-row">
+      <% if (profile.avatar_url) { %>
+        <img src="<%= profile.avatar_url %>" alt="" class="avatar-lg">
+      <% } else { %>
+        <div class="avatar-lg avatar-fallback" style="font-size: 20px;"><%= (profile.display_name || '?').slice(0, 1).toUpperCase() %></div>
+      <% } %>
+      <div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <h1 style="margin: 0; font-size: 18px; font-weight: 600;"><%= profile.display_name %></h1>
+          <% if (profile.is_currently_staff) { %>
+            <span class="pill pill-green"><span class="pill-dot"></span>Active</span>
+          <% } else { %>
+            <span class="pill pill-red"><span class="pill-dot"></span>Former</span>
+          <% } %>
+        </div>
+        <div class="mono" style="color: var(--text-secondary); font-size: 12px; margin-top: 2px;">@<%= profile.username %></div>
+        <div style="display: flex; align-items: center; gap: 8px; margin-top: 5px;">
+          <span class="mono" style="font-size: 11px; color: var(--text-muted);"><%= profile.user_id %></span>
+          <button type="button" class="btn" style="padding: 2px 7px; font-size: 11px;" data-copy-text="<%= profile.user_id %>">Copy ID</button>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="profile-meta-label">Current Monitored Roles</div>
+      <% if (roleBadges.length === 0) { %>
+        <span style="color: var(--text-muted); font-size: 12px;">None</span>
+      <% } else { %>
+        <div class="role-list" style="margin-top: 4px;">
+          <% roleBadges.forEach((r) => { %>
+            <span class="pill pill-neutral"><%= r.name %></span>
+          <% }); %>
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="profile-meta mono">
+    <div class="profile-meta-cell">
+      <div class="profile-meta-label">First Detected</div>
+      <div><%= profile.first_detected_at %> UTC</div>
+    </div>
+    <div class="profile-meta-cell">
+      <div class="profile-meta-label">Last Role Added</div>
+      <div><%= profile.last_role_added_at ? profile.last_role_added_at + ' UTC' : '—' %></div>
+    </div>
+    <div class="profile-meta-cell">
+      <div class="profile-meta-label">Last Role Removed</div>
+      <div><%= profile.last_role_removed_at ? profile.last_role_removed_at + ' UTC' : '—' %></div>
+    </div>
+    <div class="profile-meta-cell">
+      <div class="profile-meta-label">Last Seen</div>
+      <div><%= profile.last_seen_at ? profile.last_seen_at + ' UTC' : '—' %></div>
+    </div>
+  </div>
+</div>
+
+<div class="kpi-grid-6">
+  <div class="kpi-cell">
+    <div class="kpi-label">Active Hours</div>
+    <div class="kpi-value green"><%= stats.totalActiveHours %>h</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Completed Shifts</div>
+    <div class="kpi-value"><%= stats.completedShifts %></div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Avg Shift</div>
+    <div class="kpi-value" style="font-size: 18px;"><%= stats.avgShiftFormatted %></div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">VC Hops</div>
+    <div class="kpi-value"><%= stats.totalVcHops %></div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Warnings</div>
+    <div class="kpi-value <%= stats.totalWarnings > 0 ? 'amber' : '' %>"><%= stats.totalWarnings %></div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Flagged</div>
+    <div class="kpi-value <%= stats.flaggedShifts > 0 ? 'red' : '' %>"><%= stats.flaggedShifts %></div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title">Role History Timeline</h2>
+      <div class="panel-sub"><%= roleHistory.length %> recorded change(s)</div>
+    </div>
+  </div>
+  <div style="padding: 16px 20px;">
+    <% if (roleHistory.length === 0) { %>
+      <div style="color: var(--text-muted); font-size: 12px;">No monitored role changes recorded yet.</div>
+    <% } else { %>
+      <div class="timeline">
+        <% roleHistory.forEach((ev) => { %>
+          <div class="timeline-item <%= ev.action %>">
+            <span class="timeline-time"><%= ev.created_at %> UTC</span>
+            <span class="timeline-code"><%= ev.action.toUpperCase() %></span>
+            <span style="color: var(--text); font-weight: 500;"><%= ev.role_name %></span>
+            <span class="mono" style="color: var(--text-muted); font-size: 11px;">(<%= ev.role_id %>)</span>
+            <% if (ev.changed_by) { %>
+              <span style="color: var(--text-muted); font-size: 11px;"> &middot; by <span class="mono"><%= ev.changed_by %></span></span>
+            <% } %>
+          </div>
+        <% }); %>
+      </div>
+    <% } %>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title">Shift History</h2>
+      <div class="panel-sub"><%= shifts.length %> shift(s)</div>
+    </div>
+  </div>
+  <% if (shifts.length === 0) { %>
+    <div class="empty-state">No shifts recorded for this staff member.</div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Shift</th>
+            <th>Status</th>
+            <th>Clock In (UTC)</th>
+            <th class="num">Active</th>
+            <th class="num">Break</th>
+            <th class="num">Hops</th>
+            <th class="num">Warn</th>
+            <th class="num">Audit Log</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% shifts.forEach((shift) => { %>
+            <tr>
+              <td class="mono" style="color: var(--text-muted);">#<%= shift.id %></td>
+              <td>
+                <% if (shift.status === 'active') { %>
+                  <span class="pill pill-green"><span class="pill-dot"></span><%= shift.timer_label %></span>
+                <% } else if (shift.status === 'on_break') { %>
+                  <span class="pill pill-amber"><span class="pill-dot"></span>On Break</span>
+                <% } else if (shift.status === 'auto_ended') { %>
+                  <span class="pill pill-red"><span class="pill-dot"></span>Auto Ended</span>
+                <% } else { %>
+                  <span class="pill pill-neutral">Completed</span>
+                <% } %>
+                <% if (shift.flagged_for_review) { %>
+                  <span class="pill pill-red" style="margin-left: 4px;"><%= shift.review_status %></span>
+                <% } %>
+              </td>
+              <td class="mono" style="font-size: 12px; color: var(--text-secondary);"><%= shift.clock_in_at %></td>
+              <td class="num mono"><%= shift.active_formatted %></td>
+              <td class="num mono" style="color: var(--text-muted);"><%= shift.break_formatted %></td>
+              <td class="num mono"><%= shift.vc_hops %></td>
+              <td class="num mono"><%= Number(shift.vc_warnings || 0) + Number(shift.mute_deaf_warnings || 0) %></td>
+              <td class="num">
+                <% if (shift.events.length === 0) { %>
+                  <span style="color: var(--text-muted); font-size: 12px;">—</span>
+                <% } else { %>
+                  <button
+                    type="button"
+                    class="btn"
+                    data-open-audit="audit-shift-<%= shift.id %>"
+                    data-audit-title="Shift #<%= shift.id %> Audit Log"
+                  >
+                    Drawer (<%= shift.events.length %>)
+                  </button>
+                  <template id="audit-shift-<%= shift.id %>">
+                    <div class="timeline">
+                      <% shift.events.forEach((ev) => { %>
+                        <div class="timeline-item">
+                          <span class="timeline-time"><%= ev.created_at %></span>
+                          <span class="timeline-code"><%= ev.event_type %></span>
+                          <div><%= ev.details || '' %></div>
+                        </div>
+                      <% }); %>
+                    </div>
+                  </template>
+                <% } %>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<form method="POST" action="/api/staff/<%= encodeURIComponent(profile.user_id) %>/notes" class="panel">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title">Internal Notes</h2>
+      <div class="panel-sub">Visible only inside the dashboard</div>
+    </div>
+  </div>
+  <div style="padding: 16px 20px;">
+    <div class="field">
+      <textarea name="notes" rows="4" placeholder="Add internal management notes for this staff member..."><%= profile.notes || '' %></textarea>
+    </div>
+  </div>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">Save Notes</button>
+  </div>
+</form>
+
+<%- include('partials/footer') %>

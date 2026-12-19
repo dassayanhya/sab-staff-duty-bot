@@ -1,0 +1,99 @@
+<%- include('partials/header') %>
+
+<div class="toolbar">
+  <div class="tabs">
+    <a href="/staff?filter=active<%= search ? '&q=' + encodeURIComponent(search) : '' %>" class="tab <%= filter === 'active' ? 'active' : '' %>">Active Staff</a>
+    <a href="/staff?filter=former<%= search ? '&q=' + encodeURIComponent(search) : '' %>" class="tab <%= filter === 'former' ? 'active' : '' %>">Former Staff</a>
+    <a href="/staff?filter=all<%= search ? '&q=' + encodeURIComponent(search) : '' %>" class="tab <%= filter === 'all' ? 'active' : '' %>">All</a>
+  </div>
+
+  <form method="GET" action="/staff" class="search-form">
+    <input type="hidden" name="filter" value="<%= filter %>">
+    <input type="text" name="q" value="<%= search %>" placeholder="Filter by name, @username, or ID">
+    <button type="submit" class="btn">Filter</button>
+    <% if (search) { %>
+      <a href="/staff?filter=<%= filter %>" class="btn">Clear</a>
+    <% } %>
+  </form>
+</div>
+
+<div class="panel">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title">Staff Directory</h2>
+      <div class="panel-sub"><%= roster.length %> profile(s)</div>
+    </div>
+  </div>
+
+  <% if (roster.length === 0) { %>
+    <div class="empty-state">No staff profiles match the current filter.</div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Staff Member</th>
+            <th>Username</th>
+            <th>User ID</th>
+            <th>Status</th>
+            <th>Current Roles</th>
+            <th class="num">Active Hours</th>
+            <th class="num">Shifts</th>
+            <th class="num">Flagged</th>
+            <th class="num"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% roster.forEach((member) => { %>
+            <tr>
+              <td>
+                <div class="user-cell">
+                  <% if (member.avatar_url) { %>
+                    <img src="<%= member.avatar_url %>" alt="" class="avatar" loading="lazy">
+                  <% } else { %>
+                    <div class="avatar avatar-fallback"><%= (member.display_name || '?').slice(0, 1).toUpperCase() %></div>
+                  <% } %>
+                  <span style="font-weight: 500;"><%= member.display_name %></span>
+                </div>
+              </td>
+              <td class="mono" style="color: var(--text-secondary); font-size: 12px;">@<%= member.username %></td>
+              <td class="mono" style="color: var(--text-muted); font-size: 12px;"><%= member.user_id %></td>
+              <td>
+                <% if (member.is_currently_staff) { %>
+                  <span class="pill pill-green"><span class="pill-dot"></span>Active</span>
+                <% } else { %>
+                  <span class="pill pill-red"><span class="pill-dot"></span>Former</span>
+                <% } %>
+              </td>
+              <td>
+                <% if (member.role_badges.length === 0) { %>
+                  <span style="color: var(--text-muted); font-size: 12px;">—</span>
+                <% } else { %>
+                  <div class="role-list">
+                    <% member.role_badges.forEach((r) => { %>
+                      <span class="pill pill-neutral"><%= r.name %></span>
+                    <% }); %>
+                  </div>
+                <% } %>
+              </td>
+              <td class="num mono" style="font-weight: 500; color: var(--green);"><%= member.active_hours %>h</td>
+              <td class="num mono"><%= member.total_shifts %></td>
+              <td class="num mono">
+                <% if (member.flagged_shifts > 0) { %>
+                  <span class="pill pill-red"><%= member.flagged_shifts %></span>
+                <% } else { %>
+                  0
+                <% } %>
+              </td>
+              <td class="num">
+                <a href="/staff/<%= encodeURIComponent(member.user_id) %>" class="btn">Profile</a>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<%- include('partials/footer') %>
