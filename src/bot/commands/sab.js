@@ -49,6 +49,29 @@ function buildPanelMessage() {
   return { embeds: [embed], components: [row] };
 }
 
+function buildAfkPanelMessage() {
+  const settings = getSettings();
+  const embed = new EmbedBuilder()
+    .setColor(0x0ea5e9)
+    .setTitle('Active Duty Verification')
+    .setDescription(
+      'Are you still actively monitoring your staff duties?\n' +
+      `When notified in this channel, click **I'm Active** within **${settings.afk_response_window_mins} minutes** to confirm.\n\n` +
+      'Your notification ping will automatically delete after **2 minutes**.'
+    )
+    .setFooter({ text: 'SAB Attendance Operations' })
+    .setTimestamp();
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId('sab:afk_confirm')
+      .setLabel("I'm Active")
+      .setStyle(ButtonStyle.Success)
+  );
+
+  return { embeds: [embed], components: [row] };
+}
+
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('sab')
@@ -92,16 +115,21 @@ module.exports = {
       await interaction.deferReply({ ephemeral: true });
 
       const message = await channel.send(buildPanelMessage());
+      const afkMessage = await channel.send(buildAfkPanelMessage());
       await updateSettings({
         guild_id: interaction.guildId || process.env.DISCORD_GUILD_ID || '',
         panel_channel_id: channel.id,
         panel_message_id: message.id,
+        afk_panel_message_id: afkMessage.id,
       });
 
-      logger.info('BOT', `Clock-in panel set in #${channel.name} (${channel.id}), message ${message.id}.`);
+      logger.info(
+        'BOT',
+        `Clock-in panel (${message.id}) and AFK verification panel (${afkMessage.id}) set in #${channel.name} (${channel.id}).`
+      );
 
       return interaction.editReply({
-        content: `Staff Clock-In panel deployed to ${channel}.`,
+        content: `Staff Clock-In panel and Active Duty Verification panel deployed to ${channel}.`,
       });
     }
 
@@ -180,4 +208,5 @@ module.exports = {
   },
 
   buildPanelMessage,
+  buildAfkPanelMessage,
 };

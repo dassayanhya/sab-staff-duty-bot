@@ -15,6 +15,7 @@ const TABLE_DEFINITIONS = [
         guild_id VARCHAR(32) NOT NULL,
         panel_channel_id VARCHAR(32) NULL,
         panel_message_id VARCHAR(32) NULL,
+        afk_panel_message_id VARCHAR(32) NULL,
         status_channel_id VARCHAR(32) NULL,
         status_message_id VARCHAR(32) NULL,
         show_vc_name_in_public_status BOOLEAN DEFAULT TRUE,
@@ -123,6 +124,10 @@ const TABLE_DEFINITIONS = [
 
 const BOT_SETTINGS_MIGRATIONS = [
   {
+    column: 'afk_panel_message_id',
+    definition: 'VARCHAR(32) NULL AFTER panel_message_id',
+  },
+  {
     column: 'status_channel_id',
     definition: 'VARCHAR(32) NULL AFTER panel_message_id',
   },
@@ -182,6 +187,7 @@ function normalizeSettings(row) {
     guild_id: row.guild_id || process.env.DISCORD_GUILD_ID || '',
     panel_channel_id: row.panel_channel_id || null,
     panel_message_id: row.panel_message_id || null,
+    afk_panel_message_id: row.afk_panel_message_id || null,
     status_channel_id: row.status_channel_id || null,
     status_message_id: row.status_message_id || null,
     show_vc_name_in_public_status:
@@ -441,6 +447,10 @@ async function updateSettings(patch) {
       patch.panel_message_id !== undefined
         ? (patch.panel_message_id ? String(patch.panel_message_id).trim() : null)
         : current.panel_message_id,
+    afk_panel_message_id:
+      patch.afk_panel_message_id !== undefined
+        ? (patch.afk_panel_message_id ? String(patch.afk_panel_message_id).trim() : null)
+        : current.afk_panel_message_id,
     status_channel_id:
       patch.status_channel_id !== undefined
         ? (patch.status_channel_id ? String(patch.status_channel_id).trim() : null)
@@ -498,6 +508,7 @@ async function updateSettings(patch) {
       guild_id = ?,
       panel_channel_id = ?,
       panel_message_id = ?,
+      afk_panel_message_id = ?,
       status_channel_id = ?,
       status_message_id = ?,
       show_vc_name_in_public_status = ?,
@@ -517,6 +528,7 @@ async function updateSettings(patch) {
       merged.guild_id,
       merged.panel_channel_id,
       merged.panel_message_id,
+      merged.afk_panel_message_id,
       merged.status_channel_id,
       merged.status_message_id,
       merged.show_vc_name_in_public_status ? 1 : 0,

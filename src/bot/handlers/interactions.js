@@ -490,26 +490,47 @@ async function handleClockOut(interaction) {
   });
 }
 
-async function handleAfkConfirm(interaction, shiftIdRaw) {
-  const shiftId = Number(shiftIdRaw);
-  if (!shiftId) {
-    return interaction.reply({ content: 'Invalid check reference.', ephemeral: true });
+async function handleAfkConfirm(interaction, shiftIdRaw = null) {
+  const isSharedPanel = !shiftIdRaw;
+  let shift = null;
+
+  if (isSharedPanel) {
+    shift = await getActiveShiftByUser(interaction.user.id);
+    if (!shift) {
+      return interaction.reply({
+        content: 'You do not have an active shift right now.',
+        ephemeral: true,
+      });
+    }
+  } else {
+    const shiftId = Number(shiftIdRaw);
+    if (!shiftId) {
+      return interaction.reply({ content: 'Invalid check reference.', ephemeral: true });
+    }
+
+    shift = await getShiftById(shiftId);
+    if (!shift || shift.user_id !== interaction.user.id) {
+      return interaction.reply({ content: 'This active check does not belong to you.', ephemeral: true });
+    }
   }
 
-  const shift = await getShiftById(shiftId);
-  if (!shift || shift.user_id !== interaction.user.id) {
-    return interaction.reply({ content: 'This active check does not belong to you.', ephemeral: true });
-  }
-
-  const disabledRow = new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId(`sab:afk_confirm:${shiftId}`)
-      .setLabel("I'm Active")
-      .setStyle(ButtonStyle.Success)
-      .setDisabled(true)
-  );
+  const disabledRow = isSharedPanel
+    ? null
+    : new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId(`sab:afk_confirm:${shift.id}`)
+          .setLabel("I'm Active")
+          .setStyle(ButtonStyle.Success)
+          .setDisabled(true)
+      );
 
   if (shift.status !== 'active' || !shift.pending_afk_since) {
+    if (isSharedPanel) {
+      return interaction.reply({
+        content: 'You do not have a pending active duty verification check right now.',
+        ephemeral: true,
+      });
+    }
     return interaction.update({
       content: 'This active check has already been processed or expired.',
       components: [disabledRow],
@@ -521,6 +542,12 @@ async function handleAfkConfirm(interaction, shiftIdRaw) {
   const elapsedMins = pendingSince ? (Date.now() - pendingSince.getTime()) / 60000 : Infinity;
 
   if (elapsedMins > settings.afk_response_window_mins) {
+    if (isSharedPanel) {
+      return interaction.reply({
+        content: 'Your response window has expired. This check has been flagged for review.',
+        ephemeral: true,
+      });
+    }
     return interaction.update({
       content: 'Response window expired. This check has been flagged for review.',
       components: [disabledRow],
@@ -553,6 +580,10 @@ async function handleAfkConfirm(interaction, shiftIdRaw) {
     .setDescription('Thank you for confirming. Your shift remains active.')
     .setTimestamp();
 
+  if (isSharedPanel) {
+    return interaction.reply({ embeds: [embed], ephemeral: true });
+  }
+
   return interaction.update({ embeds: [embed], components: [disabledRow] });
 }
 
@@ -578,6 +609,8 @@ async function handleInteraction(interaction) {
         await handleBreakEnd(interaction);
       } else if (customId === 'sab:clock_out') {
         await handleClockOut(interaction);
+      } else if (customId === 'sab:afk_confirm') {
+        await handleAfkConfirm(interaction);
       } else if (customId.startsWith('sab:afk_confirm:')) {
         const shiftId = customId.split(':')[2];
         await handleAfkConfirm(interaction, shiftId);

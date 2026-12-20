@@ -1,9 +1,6 @@
 'use strict';
 
 const {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
   EmbedBuilder,
 } = require('discord.js');
 const logger = require('../logger');
@@ -26,16 +23,19 @@ let isRunning = false;
 let lastStatusFallbackAt = 0;
 
 async function sendToChannel(client, channelId, payload) {
-  if (!channelId) return;
+  if (!channelId) return null;
   try {
     const channel = await client.channels.fetch(channelId);
     if (channel && channel.isTextBased()) {
-      await channel.send(payload);
+      return await channel.send(payload);
     }
   } catch (err) {
     logger.warn('BOT', `Failed to send message to channel ${channelId}.`, err);
   }
+  return null;
 }
+
+const AFK_PING_DELETE_MS = 2 * 60 * 1000;
 
 async function sendDm(client, userId, payload) {
   try {
@@ -341,34 +341,26 @@ async function runSchedulerTick(client) {
           );
           logger.info('AFK', `Sent randomized active check to ${shift.username} (shift #${shift.id}).`);
 
-          const checkEmbed = new EmbedBuilder()
-            .setColor(0x0ea5e9)
-            .setTitle('Active Duty Verification')
-            .setDescription(
-              `Are you still actively monitoring your staff duties?\n` +
-              `Click **I'm Active** within **${settings.afk_response_window_mins} minutes** to confirm.`
-            )
-            .setFooter({ text: `Shift #${shift.id}` })
-            .setTimestamp();
+          const targetChannelId = settings.panel_channel_id || settings.log_channel_id;
+          if (!settings.panel_channel_id) {
+            logger.warn('AFK', 'panel_channel_id is not configured; falling back to log_channel_id for active check notification.');
+          }
 
-          const row = new ActionRowBuilder().addComponents(
-            new ButtonBuilder()
-              .setCustomId(`sab:afk_confirm:${shift.id}`)
-              .setLabel("I'm Active")
-              .setStyle(ButtonStyle.Success)
-          );
-
-          const sent = await sendDm(client, shift.user_id, {
-            embeds: [checkEmbed],
-            components: [row],
-          });
-
-          if (!sent && settings.log_channel_id) {
-            await sendToChannel(client, settings.log_channel_id, {
-              content: `<@${shift.user_id}>`,
-              embeds: [checkEmbed],
-              components: [row],
+          if (targetChannelId) {
+            const sentMsg = await sendToChannel(client, targetChannelId, {
+              content:
+                `<@${shift.user_id}> — **Active Duty Verification**! ` +
+                `Click **I'm Active** on the verification panel above within **${settings.afk_response_window_mins} minutes** to confirm. ` +
+                '*(This reminder deletes in 2 minutes.)*',
             });
+
+            if (sentMsg) {
+              setTimeout(() => {
+                sentMsg.delete().catch(() => {});
+              }, AFK_PING_DELETE_MS).unref();
+            }
+          } else {
+            logger.warn('AFK', `Could not send active check notification for ${shift.username} (shift #${shift.id}): no panel or log channel set.`);
           }
         }
       }
