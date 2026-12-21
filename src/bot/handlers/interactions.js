@@ -23,6 +23,16 @@ const {
 } = require('../../db');
 const { scheduleStatusUpdate } = require('../statusEmbed');
 
+const EPHEMERAL_DELETE_MS = 10 * 1000;
+
+async function replyAutoDelete(interaction, payload, delayMs = EPHEMERAL_DELETE_MS) {
+  const res = await interaction.reply({ ...payload, ephemeral: true });
+  setTimeout(() => {
+    interaction.deleteReply().catch(() => {});
+  }, delayMs).unref();
+  return res;
+}
+
 const TIMER_STATE_LABELS = {
   counting: 'Counting (Active VC)',
   pending_vc: 'Pending VC',
@@ -122,18 +132,16 @@ async function handleClockIn(interaction) {
         settings.staff_role_ids.some((roleId) => member.roles.includes(roleId));
 
     if (!hasRole) {
-      return interaction.reply({
+      return replyAutoDelete(interaction, {
         content: 'You do not have a configured staff role required to clock in.',
-        ephemeral: true,
       });
     }
   }
 
   const existing = await getActiveShiftByUser(interaction.user.id);
   if (existing) {
-    return interaction.reply({
+    return replyAutoDelete(interaction, {
       content: `You already have an open shift (#${existing.id}, status: **${existing.status}**, timer: **${TIMER_STATE_LABELS[existing.timer_state] || existing.timer_state}**).`,
-      ephemeral: true,
     });
   }
 
@@ -229,9 +237,8 @@ async function handleClockIn(interaction) {
       'UPDATE shifts SET control_dm_channel_id = ?, control_dm_message_id = ? WHERE id = ?',
       [dmMessage.channelId, dmMessage.id, shiftId]
     );
-    return interaction.reply({
+    return replyAutoDelete(interaction, {
       content: `Clocked in (Shift #${shiftId}) — Timer: **${TIMER_STATE_LABELS[initialTimerState]}**. Controls synced to your DMs.`,
-      ephemeral: true,
     });
   } catch (err) {
     if (err?.code === 50007) {
@@ -255,7 +262,7 @@ async function handleClockIn(interaction) {
 
 async function executeBreakStart(interaction, shift) {
   if (shift.status === 'on_break') {
-    return interaction.reply({ content: 'You are already on break.', ephemeral: true });
+    return replyAutoDelete(interaction, { content: 'You are already on break.' });
   }
 
   await transitionTimerState(shift.id, 'on_break', 'break_start');
@@ -285,9 +292,8 @@ async function executeBreakStart(interaction, shift) {
 
   if (isFromPublicPanel(interaction)) {
     await syncStoredDmControl(interaction.client, shift, embed, [row]);
-    return interaction.reply({
+    return replyAutoDelete(interaction, {
       content: `Shift #${shift.id} is now **On Break**. Your active timer is paused.`,
-      ephemeral: true,
     });
   }
 
@@ -296,7 +302,7 @@ async function executeBreakStart(interaction, shift) {
 
 async function executeBreakEnd(interaction, shift) {
   if (shift.status !== 'on_break') {
-    return interaction.reply({ content: 'You are not currently on break.', ephemeral: true });
+    return replyAutoDelete(interaction, { content: 'You are not currently on break.' });
   }
 
   const settings = getSettings();
@@ -364,9 +370,8 @@ async function executeBreakEnd(interaction, shift) {
 
   if (isFromPublicPanel(interaction)) {
     await syncStoredDmControl(interaction.client, shift, embed, [row]);
-    return interaction.reply({
+    return replyAutoDelete(interaction, {
       content: `Shift #${shift.id} resumed — Timer: **${TIMER_STATE_LABELS[resumedState]}**.`,
-      ephemeral: true,
     });
   }
 
@@ -376,7 +381,7 @@ async function executeBreakEnd(interaction, shift) {
 async function handleBreakStart(interaction) {
   const shift = await getActiveShiftByUser(interaction.user.id);
   if (!shift) {
-    return interaction.reply({ content: 'You do not have an active shift.', ephemeral: true });
+    return replyAutoDelete(interaction, { content: 'You do not have an active shift.' });
   }
   return executeBreakStart(interaction, shift);
 }
@@ -384,7 +389,7 @@ async function handleBreakStart(interaction) {
 async function handleBreakEnd(interaction) {
   const shift = await getActiveShiftByUser(interaction.user.id);
   if (!shift) {
-    return interaction.reply({ content: 'You do not have an open shift.', ephemeral: true });
+    return replyAutoDelete(interaction, { content: 'You do not have an open shift.' });
   }
   return executeBreakEnd(interaction, shift);
 }
@@ -392,9 +397,8 @@ async function handleBreakEnd(interaction) {
 async function handleBreakToggle(interaction) {
   const shift = await getActiveShiftByUser(interaction.user.id);
   if (!shift) {
-    return interaction.reply({
+    return replyAutoDelete(interaction, {
       content: 'You are not currently clocked in. Click **Clock In** first.',
-      ephemeral: true,
     });
   }
   if (shift.status === 'on_break') {
@@ -411,12 +415,11 @@ async function handleClockOut(interaction) {
         content: 'This shift has already ended.',
         components: [buildControlRow('active', true)],
       }).catch(() =>
-        interaction.reply({ content: 'You do not have an active shift.', ephemeral: true })
+        replyAutoDelete(interaction, { content: 'You do not have an active shift.' })
       );
     }
-    return interaction.reply({
+    return replyAutoDelete(interaction, {
       content: 'You do not have an active shift to clock out from.',
-      ephemeral: true,
     });
   }
 
@@ -481,7 +484,7 @@ async function handleClockOut(interaction) {
 
   if (isFromPublicPanel(interaction)) {
     await syncStoredDmControl(interaction.client, shift, summaryEmbed, [disabledRow]);
-    return interaction.reply({ embeds: [summaryEmbed], ephemeral: true });
+    return replyAutoDelete(interaction, { embeds: [summaryEmbed] });
   }
 
   return interaction.update({
@@ -497,20 +500,19 @@ async function handleAfkConfirm(interaction, shiftIdRaw = null) {
   if (isSharedPanel) {
     shift = await getActiveShiftByUser(interaction.user.id);
     if (!shift) {
-      return interaction.reply({
+      return replyAutoDelete(interaction, {
         content: 'You do not have an active shift right now.',
-        ephemeral: true,
       });
     }
   } else {
     const shiftId = Number(shiftIdRaw);
     if (!shiftId) {
-      return interaction.reply({ content: 'Invalid check reference.', ephemeral: true });
+      return replyAutoDelete(interaction, { content: 'Invalid check reference.' });
     }
 
     shift = await getShiftById(shiftId);
     if (!shift || shift.user_id !== interaction.user.id) {
-      return interaction.reply({ content: 'This active check does not belong to you.', ephemeral: true });
+      return replyAutoDelete(interaction, { content: 'This active check does not belong to you.' });
     }
   }
 
@@ -526,9 +528,8 @@ async function handleAfkConfirm(interaction, shiftIdRaw = null) {
 
   if (shift.status !== 'active' || !shift.pending_afk_since) {
     if (isSharedPanel) {
-      return interaction.reply({
+      return replyAutoDelete(interaction, {
         content: 'You do not have a pending active duty verification check right now.',
-        ephemeral: true,
       });
     }
     return interaction.update({
@@ -543,9 +544,8 @@ async function handleAfkConfirm(interaction, shiftIdRaw = null) {
 
   if (elapsedMins > settings.afk_response_window_mins) {
     if (isSharedPanel) {
-      return interaction.reply({
+      return replyAutoDelete(interaction, {
         content: 'Your response window has expired. This check has been flagged for review.',
-        ephemeral: true,
       });
     }
     return interaction.update({
@@ -581,7 +581,7 @@ async function handleAfkConfirm(interaction, shiftIdRaw = null) {
     .setTimestamp();
 
   if (isSharedPanel) {
-    return interaction.reply({ embeds: [embed], ephemeral: true });
+    return replyAutoDelete(interaction, { embeds: [embed] });
   }
 
   return interaction.update({ embeds: [embed], components: [disabledRow] });
@@ -625,7 +625,7 @@ async function handleInteraction(interaction) {
     if (interaction.deferred || interaction.replied) {
       await interaction.followUp(payload).catch(() => {});
     } else {
-      await interaction.reply(payload).catch(() => {});
+      await replyAutoDelete(interaction, payload).catch(() => {});
     }
   }
 }
