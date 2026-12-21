@@ -63,6 +63,7 @@ const TABLE_DEFINITIONS = [
         end_reason VARCHAR(255) NULL,
         next_afk_check_at DATETIME NULL,
         pending_afk_since DATETIME NULL,
+        afk_misses INT DEFAULT 0,
         INDEX idx_shifts_user_status (user_id, status),
         INDEX idx_shifts_status (status),
         INDEX idx_shifts_review (flagged_for_review, review_status),
@@ -161,6 +162,10 @@ const SHIFTS_MIGRATIONS = [
   {
     column: 'control_dm_message_id',
     definition: 'VARCHAR(32) NULL AFTER control_dm_channel_id',
+  },
+  {
+    column: 'afk_misses',
+    definition: 'INT DEFAULT 0 AFTER pending_afk_since',
   },
 ];
 

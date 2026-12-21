@@ -292,6 +292,57 @@ async function runSchedulerTick(client) {
         const pendingMins = pendingSince ? (now.getTime() - pendingSince.getTime()) / 60000 : 0;
 
         if (pendingMins >= settings.afk_response_window_mins) {
+          const nextAfkMisses = (Number(shift.afk_misses) || 0) + 1;
+
+          if (nextAfkMisses >= 2) {
+            const totalActiveSeconds = computeActiveSeconds(shift, now);
+            const endReason = 'Forced clock-out: Missed 2 Active Duty Verification checks';
+
+            await pool.execute(
+              `UPDATE shifts SET
+                status = 'auto_ended',
+                clock_out_at = ?,
+                total_active_seconds = ?,
+                accumulated_active_seconds = ?,
+                last_state_changed_at = ?,
+                vc_missing_since = NULL,
+                mute_deaf_since = NULL,
+                pending_afk_since = NULL,
+                afk_misses = ?,
+                flagged_for_review = TRUE,
+                review_status = 'pending',
+                end_reason = ?
+               WHERE id = ?`,
+              [nowStr, totalActiveSeconds, totalActiveSeconds, nowStr, nextAfkMisses, endReason, shift.id]
+            );
+
+            await logShiftEvent(
+              shift.id,
+              shift.user_id,
+              'force_clock_out',
+              `${endReason}. Active duration: ${formatDuration(totalActiveSeconds)}.`
+            );
+
+            logger.warn('AFK', `Forced clock-out for ${shift.username} (shift #${shift.id}) after missing ${nextAfkMisses} active checks.`);
+
+            const alertEmbed = new EmbedBuilder()
+              .setColor(0xef4444)
+              .setTitle(`Forced Clock-Out - Shift #${shift.id}`)
+              .setDescription(`<@${shift.user_id}> (${shift.username}) was automatically clocked out.`)
+              .addFields(
+                { name: 'Reason', value: endReason, inline: false },
+                { name: 'Active Time', value: formatDuration(totalActiveSeconds), inline: true },
+                { name: 'Review Status', value: 'Pending Higher-Up Review', inline: true }
+              )
+              .setTimestamp();
+
+            await sendToChannel(client, settings.review_channel_id, { embeds: [alertEmbed] });
+            await sendToChannel(client, settings.log_channel_id, { embeds: [alertEmbed] });
+            await sendDm(client, shift.user_id, { embeds: [alertEmbed] });
+            scheduleStatusUpdate(client);
+            continue;
+          }
+
           const nextAfkStr = toUtcMysqlDateTime(
             getNextAfkCheckDate(settings.afk_min_mins, settings.afk_max_mins)
           );
@@ -299,31 +350,34 @@ async function runSchedulerTick(client) {
           await pool.execute(
             `UPDATE shifts SET
               pending_afk_since = NULL,
-              next_afk_check_at = ?,
-              flagged_for_review = TRUE,
-              review_status = 'pending'
+              afk_misses = ?,
+              next_afk_check_at = ?
              WHERE id = ?`,
-            [nextAfkStr, shift.id]
+            [nextAfkMisses, nextAfkStr, shift.id]
           );
 
           await logShiftEvent(
             shift.id,
             shift.user_id,
             'afk_miss',
-            `Missed randomized active check (no response within ${settings.afk_response_window_mins} min(s)).`
+            `Missed active duty verification (${nextAfkMisses}/2, no response within ${settings.afk_response_window_mins} min(s)).`
           );
-          logger.warn('AFK', `${shift.username} missed active check for shift #${shift.id}. Flagged for review.`);
+          logger.warn('AFK', `${shift.username} missed active check ${nextAfkMisses}/2 for shift #${shift.id}.`);
 
           const missEmbed = new EmbedBuilder()
-            .setColor(0xef4444)
-            .setTitle(`Missed Active Check - Shift #${shift.id}`)
+            .setColor(0xf59e0b)
+            .setTitle(`Missed Active Check (${nextAfkMisses}/2) - Shift #${shift.id}`)
             .setDescription(
-              `<@${shift.user_id}> (${shift.username}) did not respond to the active verification check within **${settings.afk_response_window_mins} minutes**.`
+              `<@${shift.user_id}> (${shift.username}) did not respond to the active verification check within **${settings.afk_response_window_mins} minutes**.\n` +
+              'Missing the next check will result in a **forced clock-out** and **flag for review**.'
             )
-            .addFields({ name: 'Review Status', value: 'Pending Higher-Up Review', inline: true })
             .setTimestamp();
 
-          await sendToChannel(client, settings.review_channel_id, { embeds: [missEmbed] });
+          await sendToChannel(client, settings.log_channel_id, {
+            content: `<@${shift.user_id}>`,
+            embeds: [missEmbed],
+          });
+          await sendDm(client, shift.user_id, { embeds: [missEmbed] });
         }
       } else if (inMonitored && shift.next_afk_check_at) {
         const nextCheck = parseUtcDate(shift.next_afk_check_at);

@@ -561,6 +561,7 @@ async function handleAfkConfirm(interaction, shiftIdRaw = null) {
   await getPool().execute(
     `UPDATE shifts SET
       pending_afk_since = NULL,
+      afk_misses = 0,
       next_afk_check_at = ?
      WHERE id = ?`,
     [nextAfkStr, shift.id]
