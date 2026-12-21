@@ -64,6 +64,12 @@
       <textarea id="staff_role_ids" name="staff_role_ids" rows="2" placeholder="Comma or newline separated role IDs"><%= settings.staff_role_ids.join(', ') %></textarea>
       <span class="field-hint">Members with any of these roles are tracked in Staff Directory.</span>
     </div>
+
+    <div class="field full">
+      <label for="afk_excluded_user_ids">Excluded Users (Active Duty Verification)</label>
+      <textarea id="afk_excluded_user_ids" name="afk_excluded_user_ids" rows="2" placeholder="Comma or newline separated user IDs"><%= settings.afk_excluded_user_ids.join(', ') %></textarea>
+      <span class="field-hint">These users will not receive Active Duty Verification checks or be forced clocked out for missing them.</span>
+    </div>
   </div>
 
   <div class="panel-header" style="border-top: 1px solid var(--border);">

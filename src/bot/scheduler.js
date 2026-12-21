@@ -66,6 +66,7 @@ async function runSchedulerTick(client) {
     if (shifts.length === 0) return;
 
     const monitoredSet = new Set(settings.monitored_vc_ids);
+    const afkExcludedSet = new Set(settings.afk_excluded_user_ids || []);
     const pool = getPool();
     const now = new Date();
     const nowStr = toUtcMysqlDateTime(now);
@@ -287,7 +288,14 @@ async function runSchedulerTick(client) {
       }
 
       // 3. Randomized Active Check (Anti-Timer)
-      if (shift.pending_afk_since) {
+      if (afkExcludedSet.has(shift.user_id)) {
+        if (shift.pending_afk_since || Number(shift.afk_misses) > 0) {
+          await pool.execute(
+            'UPDATE shifts SET pending_afk_since = NULL, afk_misses = 0 WHERE id = ?',
+            [shift.id]
+          );
+        }
+      } else if (shift.pending_afk_since) {
         const pendingSince = parseUtcDate(shift.pending_afk_since);
         const pendingMins = pendingSince ? (now.getTime() - pendingSince.getTime()) / 60000 : 0;
 

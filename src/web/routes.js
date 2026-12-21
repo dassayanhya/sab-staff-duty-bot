@@ -406,6 +406,7 @@ function createRoutes(discordClient) {
         show_vc_name_in_public_status: showVcFlag,
         monitored_vc_ids: parseIdList(body.monitored_vc_ids),
         staff_role_ids: parseIdList(body.staff_role_ids),
+        afk_excluded_user_ids: parseIdList(body.afk_excluded_user_ids),
         vc_warn_1_mins: body.vc_warn_1_mins,
         vc_warn_2_mins: body.vc_warn_2_mins,
         vc_force_out_mins: body.vc_force_out_mins,

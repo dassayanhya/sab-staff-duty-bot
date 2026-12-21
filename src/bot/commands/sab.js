@@ -194,7 +194,8 @@ module.exports = {
             value:
               `Mute/Deaf Limit: ${settings.mute_deaf_limit_mins}m\n` +
               `AFK Window: ${settings.afk_min_mins}-${settings.afk_max_mins}m\n` +
-              `Response Window: ${settings.afk_response_window_mins}m`,
+              `Response Window: ${settings.afk_response_window_mins}m\n` +
+              `Excluded Users: ${formatList(settings.afk_excluded_user_ids || [], '@')}`,
             inline: true,
           }
         )

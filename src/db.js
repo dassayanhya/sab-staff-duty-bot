@@ -23,6 +23,7 @@ const TABLE_DEFINITIONS = [
         review_channel_id VARCHAR(32) NULL,
         monitored_vc_ids JSON NULL,
         staff_role_ids JSON NULL,
+        afk_excluded_user_ids JSON NULL,
         vc_warn_1_mins INT DEFAULT 2,
         vc_warn_2_mins INT DEFAULT 5,
         vc_force_out_mins INT DEFAULT 8,
@@ -140,6 +141,10 @@ const BOT_SETTINGS_MIGRATIONS = [
     column: 'show_vc_name_in_public_status',
     definition: 'BOOLEAN DEFAULT TRUE AFTER status_message_id',
   },
+  {
+    column: 'afk_excluded_user_ids',
+    definition: 'JSON NULL AFTER staff_role_ids',
+  },
 ];
 
 const SHIFTS_MIGRATIONS = [
@@ -203,6 +208,7 @@ function normalizeSettings(row) {
     review_channel_id: row.review_channel_id || null,
     monitored_vc_ids: parseJsonArray(row.monitored_vc_ids),
     staff_role_ids: parseJsonArray(row.staff_role_ids),
+    afk_excluded_user_ids: parseJsonArray(row.afk_excluded_user_ids),
     vc_warn_1_mins: Number(row.vc_warn_1_mins ?? 2),
     vc_warn_2_mins: Number(row.vc_warn_2_mins ?? 5),
     vc_force_out_mins: Number(row.vc_force_out_mins ?? 8),
@@ -396,11 +402,11 @@ async function initDatabase() {
     const defaultGuildId = process.env.DISCORD_GUILD_ID || '';
     await conn.execute(
       `INSERT IGNORE INTO bot_settings (
-        id, guild_id, monitored_vc_ids, staff_role_ids,
+        id, guild_id, monitored_vc_ids, staff_role_ids, afk_excluded_user_ids,
         vc_warn_1_mins, vc_warn_2_mins, vc_force_out_mins,
         mute_deaf_limit_mins, afk_min_mins, afk_max_mins, afk_response_window_mins
-      ) VALUES (1, ?, ?, ?, 2, 5, 8, 12, 30, 55, 5)`,
-      [defaultGuildId, JSON.stringify([]), JSON.stringify([])]
+      ) VALUES (1, ?, ?, ?, ?, 2, 5, 8, 12, 30, 55, 5)`,
+      [defaultGuildId, JSON.stringify([]), JSON.stringify([]), JSON.stringify([])]
     );
 
     await refreshSettings(conn);
@@ -435,6 +441,7 @@ function getSettings() {
       guild_id: process.env.DISCORD_GUILD_ID || '',
       monitored_vc_ids: [],
       staff_role_ids: [],
+      afk_excluded_user_ids: [],
     });
   }
   return cachedSettings;
@@ -484,6 +491,10 @@ async function updateSettings(patch) {
       patch.staff_role_ids !== undefined
         ? parseJsonArray(patch.staff_role_ids)
         : current.staff_role_ids,
+    afk_excluded_user_ids:
+      patch.afk_excluded_user_ids !== undefined
+        ? parseJsonArray(patch.afk_excluded_user_ids)
+        : current.afk_excluded_user_ids,
     vc_warn_1_mins:
       patch.vc_warn_1_mins !== undefined ? Math.max(1, Number(patch.vc_warn_1_mins)) : current.vc_warn_1_mins,
     vc_warn_2_mins:
@@ -521,6 +532,7 @@ async function updateSettings(patch) {
       review_channel_id = ?,
       monitored_vc_ids = ?,
       staff_role_ids = ?,
+      afk_excluded_user_ids = ?,
       vc_warn_1_mins = ?,
       vc_warn_2_mins = ?,
       vc_force_out_mins = ?,
@@ -541,6 +553,7 @@ async function updateSettings(patch) {
       merged.review_channel_id,
       JSON.stringify(merged.monitored_vc_ids),
       JSON.stringify(merged.staff_role_ids),
+      JSON.stringify(merged.afk_excluded_user_ids),
       merged.vc_warn_1_mins,
       merged.vc_warn_2_mins,
       merged.vc_force_out_mins,
